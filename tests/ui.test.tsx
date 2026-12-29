@@ -2,8 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cardName, parseCard } from '../src/engine/cards';
 import { applyAction, type HandState } from '../src/engine/hand';
+import { DEFAULT_RULES, type Rules } from '../src/engine/rules';
 import { BidPanel } from '../src/ui/BidPanel';
 import { Hand } from '../src/ui/Hand';
+import { RulesPicker } from '../src/ui/RulesPicker';
 import { dealOf, handAfter } from './helpers';
 
 const NAMES = ['You', 'Lucky Lou', 'Grandma Dot', 'Aunt Bea'];
@@ -42,5 +44,28 @@ describe('the hand while burying', () => {
   ])('says who called what (alone: %s)', (alone, text) => {
     const html = renderToStaticMarkup(<BidPanel hand={orderedUp(alone)} names={NAMES} onAction={() => undefined} />);
     expect(html.replace(/<[^>]+>/g, '')).toBe(text);
+  });
+});
+
+describe('choosing house rules', () => {
+  const render = (rules: Rules): string => renderToStaticMarkup(<RulesPicker rules={rules} onChange={() => undefined} />);
+  /** Each rule set shown, as [selected, name, summary]. */
+  const choices = (html: string): string[][] =>
+    [...html.matchAll(/class="choice" aria-pressed="(\w+)"><b>([^<]+)<\/b><small>([^<]+)</g)].map((m) => m.slice(1));
+
+  it('summarizes every rule set, not only the selected one', () => {
+    expect(choices(render(DEFAULT_RULES))).toEqual([
+      ['true', 'Stick the dealer', 'Play to 10, and the dealer must name trump if everyone passes twice.'],
+      ['false', 'Classic', 'Play to 10, and the hand is thrown in and redealt if everyone passes twice.'],
+      ['false', 'Canadian', 'Play to 10 with stick the dealer, and you must play alone if you order up your partner.'],
+      ['false', 'British', 'Play to 11, with a joker (the Benny) added as the highest trump.'],
+    ]);
+  });
+
+  it('selects no rule set and says so when the rules are a custom mix', () => {
+    const html = render({ ...DEFAULT_RULES, target: 7 });
+    expect(choices(html).map(([selected]) => selected)).toEqual(['false', 'false', 'false', 'false']);
+    expect(html).toContain('You’re using your own mix of rules.');
+    expect(render(DEFAULT_RULES)).not.toContain('own mix');
   });
 });

@@ -16,6 +16,7 @@ export interface Rules {
 export interface RulesPreset {
   id: string;
   name: string;
+  /** One sentence saying how this set plays, for someone who doesn't know its name. */
   summary: string;
   rules: Rules;
 }
@@ -28,25 +29,25 @@ export const PRESETS: readonly RulesPreset[] = [
   {
     id: 'stick',
     name: 'Stick the dealer',
-    summary: 'To 10. The dealer has to call if everyone passes twice.',
+    summary: 'Play to 10, and the dealer must name trump if everyone passes twice.',
     rules: { target: 10, stickTheDealer: true, joker: false, canadianLoner: false, defendAlone: false },
   },
   {
     id: 'classic',
     name: 'Classic',
-    summary: 'To 10. If everyone passes twice, the hand is thrown in.',
+    summary: 'Play to 10, and the hand is thrown in and redealt if everyone passes twice.',
     rules: { target: 10, stickTheDealer: false, joker: false, canadianLoner: false, defendAlone: false },
   },
   {
     id: 'canadian',
     name: 'Canadian',
-    summary: 'To 10. Order up your partner and you must play it alone.',
+    summary: 'Play to 10 with stick the dealer, and you must play alone if you order up your partner.',
     rules: { target: 10, stickTheDealer: true, joker: false, canadianLoner: true, defendAlone: false },
   },
   {
     id: 'british',
     name: 'British',
-    summary: 'To 11, with a joker (the Benny) as the top trump.',
+    summary: 'Play to 11, with a joker (the Benny) added as the highest trump.',
     rules: { target: 11, stickTheDealer: false, joker: true, canadianLoner: false, defendAlone: false },
   },
 ];
