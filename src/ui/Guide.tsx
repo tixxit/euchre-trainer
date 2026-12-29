@@ -1,7 +1,7 @@
 /** Rules, strategy backed by measured figures, and the winning chances at every score. */
 import { trained } from '../ai/bidding';
 import { percent, signed } from '../ai/explain';
-import { facts } from '../ai/facts';
+import { factsFor } from '../ai/facts';
 import { winTable } from '../ai/winprob';
 import type { Rules } from '../engine/rules';
 import { SuitIcon } from './Cards';
@@ -11,22 +11,21 @@ const SEATS = ['Left of dealer', 'Dealer’s partner', 'Right of dealer', 'Deale
 /** Index of the "same colour as the turned-down suit" weight in the calling models. */
 const NEXT = 15;
 
-/** The guide page. */
+/** The guide page. Its figures and advice follow the Canadian loner rule when `rules` include it. */
 export function Guide({ rules }: { rules: Rules }) {
+  const facts = factsFor(rules);
+  const canadian = rules.canadianLoner;
   const calls = trained['plain-stick'].model.call;
   const table = winTable(rules);
   const scores = Array.from({ length: rules.target }, (_, i) => i);
   return (
     <main className="page guide">
       <h1>Playing euchre well</h1>
-      <p className="lede">The figures here come from simulated hands with four sound players, under stick-the-dealer rules.</p>
+      <p className="lede">The figures here come from simulated hands with four sound players, under {canadian ? 'Canadian' : 'stick-the-dealer'} rules.</p>
 
-      <h2>Is euchre solved?</h2>
+      <h2>The cards you can’t see</h2>
       <p>
-        No. With all four hands face up, a computer can find perfect play in an instant. The real game hides most of the cards, and we know of no published perfect strategy for that. But it is a small game: 24 cards and five tricks. Sampling the hidden cards thousands of times gives reliable odds for nearly every decision, which is how this trainer works.
-      </p>
-      <p>
-        So trust a clear verdict, and take a close one as a matter of style. The simulations assume everyone plays soundly. Against someone who calls on anything, or never does, adjust.
+        Most of the cards are hidden, so even the best play can lose. But euchre is a small game, and that makes the odds measurable. For each decision, this trainer deals the hidden cards thousands of ways that fit what you know, plays out every option, and compares how often each one wins. Trust a clear verdict, and take a close one as a matter of style.
       </p>
 
       <h2>Calling in the first round</h2>
@@ -39,7 +38,7 @@ export function Guide({ rules }: { rules: Rules }) {
           <tbody>
             {SEATS.map((name, p) => (
               <tr key={name}>
-                <th scope="row">{name}</th>
+                <th scope="row">{name}{canadian && p === 1 && ', alone'}</th>
                 {[2, 3, 4].map((n) => {
                   const f = facts.callByTrump[p][n];
                   return (
@@ -55,14 +54,23 @@ export function Guide({ rules }: { rules: Rules }) {
       </div>
       <p className="muted">Shaded where calling beats passing on average. The dealer’s count includes the upcard.</p>
       <ul>
-        <li><b>Dealer:</b> pick it up with three trump, nearly always. With two, you need a bower and outside help.</li>
-        <li><b>Dealer’s partner:</b> the upcard joins your side, so two good trump and an ace are often enough.</li>
+        {canadian ? (
+          <>
+            <li><b>Dealer:</b> pick it up with three trump, nearly always. With two, pick it up if one is the right bower. Otherwise it is close.</li>
+            <li><b>Dealer’s partner:</b> ordering up means going alone, and the upcard sits out with the dealer. With three trump, go if you have the right bower or an outside ace. With four, nearly always go. With two, nearly always pass.</li>
+          </>
+        ) : (
+          <>
+            <li><b>Dealer:</b> pick it up with three trump, nearly always. With two, you need a bower and outside help.</li>
+            <li><b>Dealer’s partner:</b> the upcard joins your side, so two good trump and an ace are often enough.</li>
+          </>
+        )}
         <li><b>Either opponent:</b> you are handing the dealer a trump. Three middling trump is about break-even, so have a bower or outside aces too.</li>
       </ul>
 
       <h2>Calling in the second round</h2>
       <p>
-        “Next” is the suit of the same colour as the one turned down. If <SuitIcon suit={2} /> was turned down, next is <SuitIcon suit={1} />. In our simulations, next is worth <b>{signed(calls[4][NEXT])}</b> points to the seat left of the dealer compared with another suit on equal cards, and <b>{signed(calls[5][NEXT])}</b> to the dealer’s partner. Left of the dealer, lean towards next. As the dealer’s partner, cross to the other colour.
+        “Next” is the suit of the same colour as the one turned down. If <SuitIcon suit={2} /> was turned down, next is <SuitIcon suit={1} />. In our {canadian && 'stick-the-dealer '}simulations, next is worth <b>{signed(calls[4][NEXT])}</b> points to the seat left of the dealer compared with another suit on equal cards, and <b>{signed(calls[5][NEXT])}</b> to the dealer’s partner. Left of the dealer, lean towards next. As the dealer’s partner, cross to the other colour.
       </p>
 
       <h2>Going alone</h2>

@@ -46,7 +46,7 @@ export const PERSONAS: readonly Persona[] = [
     level: 'Casual',
     tagline: 'Never met a hand he didn’t like.',
     habits: 'Calls thin and goes alone on hope. Keep your trump: you will euchre him often.',
-    style: { boldness: 0.45, loneFever: 0.7, misjudgement: 0.3, positional: 0.2, memory: 0.6, drawsTrump: 0.8, trustsPartner: 0.85, carelessness: 0.04 },
+    style: { boldness: 0.3, loneFever: 0.7, misjudgement: 0.2, positional: 0.4, memory: 0.6, drawsTrump: 0.8, trustsPartner: 0.85, carelessness: 0.04 },
   },
   {
     id: 'bea',

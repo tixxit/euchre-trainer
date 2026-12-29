@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyze } from '../src/ai/analyze';
 import { playMatch } from '../src/ai/match';
+import { PERSONAS } from '../src/ai/personas';
 import { SOLID, chooseAction } from '../src/ai/policy';
 import { currentHand, decisionsIn, judge, newGame, summarize, currentKey, withAction, withActionAt, withAnalysis, withNextHand } from '../src/app/game';
 import { bidState } from '../src/app/handlab';
@@ -75,6 +76,10 @@ describe('stale input', () => {
 });
 
 describe('storage', () => {
+  it('starts a new player on Canadian rules', () => {
+    expect(loadSettings().rules).toEqual({ target: 10, stickTheDealer: true, joker: false, canadianLoner: true, defendAlone: false });
+  });
+
   it('fills in settings missing from an older save', () => {
     localStorage.setItem('euchre-trainer.settings', JSON.stringify({ coaching: 'warn', rules: { target: 7 } }));
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, coaching: 'warn', rules: { ...DEFAULT_RULES, target: 7 } });
@@ -145,5 +150,17 @@ describe('lab', () => {
     expect(r.edge).toBeLessThan(-0.2);
     expect(r.gameChance).toBeLessThan(0.4);
     expect(r.a.euchred).toBeGreaterThan(r.b.euchred);
+  });
+});
+
+describe('Lucky Lou', () => {
+  it('calls more than anyone else, but is not euchred ruinously often', () => {
+    const sides = PERSONAS.filter((p) => !p.engineLayouts).map((p) => ({
+      id: p.id,
+      ...playMatch({ rules: DEFAULT_RULES, a: p.style, b: SOLID, deals: 3000, seed: 3 }).a,
+    }));
+    const boldest = sides.reduce((x, y) => (y.called > x.called ? y : x));
+    expect(boldest.id).toBe('lou');
+    expect(boldest.euchred).toBeLessThan(1 / 3);
   });
 });

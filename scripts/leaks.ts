@@ -20,7 +20,7 @@ import {
   type Seat,
 } from '../src/engine/hand';
 import { seededRng } from '../src/engine/rng';
-import { DEFAULT_RULES } from '../src/engine/rules';
+import { BASELINE_RULES } from '../src/engine/rules';
 
 const hands = Number(process.argv[2] ?? 300);
 const rng = seededRng(Number(process.argv[3] ?? 1));
@@ -45,7 +45,7 @@ function kindOf(h: HandState): string {
 }
 
 for (let n = 0; n < hands; n++) {
-  const h = startHand(DEFAULT_RULES, (n & 3) as Seat, randomDeal(DEFAULT_RULES, rng));
+  const h = startHand(BASELINE_RULES, (n & 3) as Seat, randomDeal(BASELINE_RULES, rng));
   while (h.phase !== 'done') {
     const action = chooseAction(h, SOLID, rng);
     if (!isForced(h)) {

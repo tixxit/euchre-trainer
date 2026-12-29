@@ -20,11 +20,11 @@ import {
 import { gameWinner, replayHand, scoresAfter } from '../src/engine/game';
 import { applyAction, legalActions, pickedUp, playable, randomDeal, startHand, type Action, type Seat } from '../src/engine/hand';
 import { seededRng } from '../src/engine/rng';
-import { DEFAULT_RULES, type Rules } from '../src/engine/rules';
+import { BASELINE_RULES, type Rules } from '../src/engine/rules';
 import { dealOf, handAfter, play } from './helpers';
 
 const PASS: Action = { type: 'pass' };
-const rules = (over: Partial<Rules>): Rules => ({ ...DEFAULT_RULES, ...over });
+const rules = (over: Partial<Rules>): Rules => ({ ...BASELINE_RULES, ...over });
 
 // Seat 0 deals throughout, so seat 1 leads. Spades up.
 const HANDS = ['JC AS 9H 10H 9D', '9S AH KH 9C 10C', 'JS KS AD KD QD', '10S QS QH JH AC'];
@@ -197,18 +197,18 @@ describe('games', () => {
       actions: [PASS, { type: 'order', alone: false } as Action, { type: 'discard', card: parseCard('9D') } as Action],
       scoresBefore: [0, 0] as [number, number],
     };
-    expect(replayHand(DEFAULT_RULES, record, 1).phase).toBe('bid1');
-    expect(replayHand(DEFAULT_RULES, record).phase).toBe('play');
+    expect(replayHand(BASELINE_RULES, record, 1).phase).toBe('bid1');
+    expect(replayHand(BASELINE_RULES, record).phase).toBe('play');
   });
 
   it('rejects an illegal recording', () => {
     const record = { dealer: 0 as Seat, deal, actions: [play('9S')], scoresBefore: [0, 0] as [number, number] };
-    expect(() => replayHand(DEFAULT_RULES, record)).toThrow('Illegal recorded action at step 0');
+    expect(() => replayHand(BASELINE_RULES, record)).toThrow('Illegal recorded action at step 0');
   });
 
   it('declares a winner at the target', () => {
-    expect(gameWinner(DEFAULT_RULES, [9, 9])).toBe(null);
-    expect(gameWinner(DEFAULT_RULES, [9, 10])).toBe(1);
+    expect(gameWinner(BASELINE_RULES, [9, 9])).toBe(null);
+    expect(gameWinner(BASELINE_RULES, [9, 10])).toBe(1);
   });
 });
 

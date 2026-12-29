@@ -12,7 +12,7 @@ import { bestAction } from '../src/ai/analyze';
 import { chooseAction, SOLID } from '../src/ai/policy';
 import { applyAction, randomDeal, startHand, teamOf, type Action, type HandState, type Seat } from '../src/engine/hand';
 import { seededRng } from '../src/engine/rng';
-import { DEFAULT_RULES } from '../src/engine/rules';
+import { BASELINE_RULES } from '../src/engine/rules';
 
 type Method = (h: HandState) => Action;
 
@@ -46,10 +46,10 @@ let sum = 0;
 let squares = 0;
 for (let n = 0; n < deals; n++) {
   const dealer = (n & 3) as Seat;
-  const deal = randomDeal(DEFAULT_RULES, rng);
+  const deal = randomDeal(BASELINE_RULES, rng);
   let diff = 0;
   for (const teamA of [0, 1]) {
-    const h = startHand(DEFAULT_RULES, dealer, deal);
+    const h = startHand(BASELINE_RULES, dealer, deal);
     while (h.phase !== 'done') applyAction(h, (teamOf(h.turn) === teamA ? a : b)(h));
     diff += h.result!.winner === teamA ? h.result!.points : -h.result!.points;
   }

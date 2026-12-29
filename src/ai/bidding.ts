@@ -79,12 +79,14 @@ export interface OutcomeRates {
 export interface TrainedRules {
   model: BiddingModel;
   outcomes: OutcomeRates;
+  /** How hands end when ordering up your partner means going alone. */
+  canadianOutcomes: OutcomeRates;
 }
 
 /** Trained parameters by {@link rulesKey}. */
 export const trained = weightsJson as Record<string, TrainedRules>;
 
-/** Which trained parameters apply to a rule set. */
+/** Which trained parameters apply to a rule set. The Canadian loner rule shares its bidding models with the rest. */
 export function rulesKey(rules: Rules): string {
   return `${rules.joker ? 'joker' : 'plain'}-${rules.stickTheDealer ? 'stick' : 'pass'}`;
 }
@@ -92,6 +94,12 @@ export function rulesKey(rules: Rules): string {
 /** The trained parameters for a rule set. */
 export function trainedFor(rules: Rules): TrainedRules {
   return trained[rulesKey(rules)];
+}
+
+/** How hands tend to end under a rule set. */
+export function outcomesFor(rules: Rules): OutcomeRates {
+  const { outcomes, canadianOutcomes } = trainedFor(rules);
+  return rules.canadianLoner ? canadianOutcomes : outcomes;
 }
 
 /** Index of the bidding situation for a round (1 or 2) and position (0-3). */

@@ -1,10 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS } from '../src/app/storage';
 import { cardName, parseCard } from '../src/engine/cards';
 import { applyAction, type HandState } from '../src/engine/hand';
-import { DEFAULT_RULES, type Rules } from '../src/engine/rules';
+import { BASELINE_RULES, DEFAULT_RULES, type Rules } from '../src/engine/rules';
 import { BidPanel } from '../src/ui/BidPanel';
+import { Guide } from '../src/ui/Guide';
 import { Hand } from '../src/ui/Hand';
+import { Home } from '../src/ui/Home';
 import { RulesPicker } from '../src/ui/RulesPicker';
 import { dealOf, handAfter } from './helpers';
 
@@ -55,9 +58,9 @@ describe('choosing house rules', () => {
 
   it('summarizes every rule set, not only the selected one', () => {
     expect(choices(render(DEFAULT_RULES))).toEqual([
-      ['true', 'Stick the dealer', 'Play to 10, and the dealer must name trump if everyone passes twice.'],
+      ['true', 'Canadian', 'Play to 10 with stick the dealer, and you must play alone if you order up your partner.'],
+      ['false', 'Stick the dealer', 'Play to 10, and the dealer must name trump if everyone passes twice.'],
       ['false', 'Classic', 'Play to 10, and the hand is thrown in and redealt if everyone passes twice.'],
-      ['false', 'Canadian', 'Play to 10 with stick the dealer, and you must play alone if you order up your partner.'],
       ['false', 'British', 'Play to 11, with a joker (the Benny) added as the highest trump.'],
     ]);
   });
@@ -67,5 +70,38 @@ describe('choosing house rules', () => {
     expect(choices(html).map(([selected]) => selected)).toEqual(['false', 'false', 'false', 'false']);
     expect(html).toContain('You’re using your own mix of rules.');
     expect(render(DEFAULT_RULES)).not.toContain('own mix');
+  });
+});
+
+describe('setting up a game', () => {
+  it('asks about coaching before house rules', () => {
+    const ignore = (): void => undefined;
+    const html = renderToStaticMarkup(<Home settings={DEFAULT_SETTINGS} game={null} onStart={ignore} onChange={ignore} onResume={ignore} />);
+    expect([...html.matchAll(/<h2>([^<]+)</g)].map((m) => m[1])).toEqual(['Who’s at the table', 'Coaching', 'House rules']);
+  });
+});
+
+describe('the guide', () => {
+  const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  /** The lede, the first-round table row and the advice for the dealer's partner. */
+  const partnerAdvice = (rules: Rules): string[] => {
+    const html = renderToStaticMarkup(<Guide rules={rules} />);
+    return [/<p class="lede">.*?<\/p>/, /<tr><th scope="row">Dealer’s partner.*?<\/tr>/, /<li><b>Dealer’s partner:.*?<\/li>/].map((r) => text(html.match(r)![0]));
+  };
+
+  it('tells the dealer’s partner when to go alone under Canadian rules', () => {
+    expect(partnerAdvice(DEFAULT_RULES)).toEqual([
+      'The figures here come from simulated hands with four sound players, under Canadian rules.',
+      'Dealer’s partner, alone −0.96 pass +0.55 +0.53 pass +0.46 +1.71 pass +0.28',
+      'Dealer’s partner: ordering up means going alone, and the upcard sits out with the dealer. With three trump, go if you have the right bower or an outside ace. With four, nearly always go. With two, nearly always pass.',
+    ]);
+  });
+
+  it('counts on the dealer’s help under other rules', () => {
+    expect(partnerAdvice(BASELINE_RULES)).toEqual([
+      'The figures here come from simulated hands with four sound players, under stick-the-dealer rules.',
+      'Dealer’s partner +0.62 pass +0.55 +1.14 pass +0.46 +1.49 pass +0.28',
+      'Dealer’s partner: the upcard joins your side, so two good trump and an ace are often enough.',
+    ]);
   });
 });

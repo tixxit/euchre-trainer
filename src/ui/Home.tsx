@@ -72,11 +72,6 @@ export function Home({ settings, game, onStart, onChange, onResume }: HomeProps)
       </section>
 
       <section>
-        <h2>House rules</h2>
-        <RulesPicker rules={settings.rules} onChange={(rules) => set({ rules })} />
-      </section>
-
-      <section>
         <h2>Coaching</h2>
         <div className="chips" role="group" aria-label="Coaching">
           {COACHING.map((c) => (
@@ -92,6 +87,11 @@ export function Home({ settings, game, onStart, onChange, onResume }: HomeProps)
             ))}
           </div>
         </div>
+      </section>
+
+      <section>
+        <h2>House rules</h2>
+        <RulesPicker rules={settings.rules} onChange={(rules) => set({ rules })} />
       </section>
 
       <div className="start-bar">

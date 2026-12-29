@@ -7,6 +7,9 @@
  * models. A few rounds of this settle, because better bidding changes what a
  * pass is worth. Hands where the choice is close count for more.
  *
+ * It then measures how hands end, with and without the Canadian loner rule,
+ * for the winning chances. With 0 rounds it does only that.
+ *
  * Usage: `npm run train -- [hands per situation] [rounds]`. Each rule
  * combination is trained in its own process.
  */
@@ -25,6 +28,7 @@ import {
   valueCall,
   valuePass,
   rulesKey,
+  type OutcomeRates,
 } from '../src/ai/bidding';
 import { chooseBid, playOut, SOLID } from '../src/ai/policy';
 import { sameColor, SUITS } from '../src/engine/cards';
@@ -39,7 +43,7 @@ import {
   type Seat,
 } from '../src/engine/hand';
 import { seededRng } from '../src/engine/rng';
-import { DEFAULT_RULES, type Rules } from '../src/engine/rules';
+import { BASELINE_RULES, type Rules } from '../src/engine/rules';
 
 /** Accumulates weighted normal equations for a least-squares fit. */
 class LeastSquares {
@@ -180,7 +184,12 @@ function train(key: string, rules: Rules): void {
     current.model = next;
   }
 
-  // How hands end, from the dealer's side, for the win-probability table.
+  current.outcomes = measureOutcomes(rules);
+  current.canadianOutcomes = measureOutcomes({ ...rules, canadianLoner: true });
+}
+
+/** Measures how hands end, from the dealer's side, for the win-probability table. */
+function measureOutcomes(rules: Rules): OutcomeRates {
   const tally: Record<string, number> = {};
   let thrownIn = 0;
   const samples = HANDS * 4;
@@ -196,14 +205,14 @@ function train(key: string, rules: Rules): void {
       if (kept < 1) tally[Math.sign(net)] = (tally[Math.sign(net)] ?? 0) + 1 - kept;
     }
   }
-  current.outcomes = {
+  return {
     thrownIn: thrownIn / samples,
     points: Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, v / samples])),
   };
 }
 
 const variants = [false, true].flatMap((joker) =>
-  [true, false].map((stickTheDealer): Rules => ({ ...DEFAULT_RULES, joker, stickTheDealer })),
+  [true, false].map((stickTheDealer): Rules => ({ ...BASELINE_RULES, joker, stickTheDealer })),
 );
 const only = process.argv[4];
 
@@ -218,7 +227,7 @@ if (only) {
       const self = fileURLToPath(import.meta.url);
       const { stdout } = await run('npx', ['tsx', self, String(HANDS), String(ROUNDS), key]);
       trained[key] = JSON.parse(stdout);
-      console.log(key, JSON.stringify(trained[key].outcomes));
+      console.log(key, JSON.stringify(trained[key].outcomes), 'Canadian', JSON.stringify(trained[key].canadianOutcomes));
       trained[key].model.call.forEach((w, sit) => {
         console.log(sit, w.map((v) => v.toFixed(2)).join(' '), '| pass', trained[key].model.pass[sit].join(' '));
       });

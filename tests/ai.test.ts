@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, isForced } from '../src/ai/analyze';
 import { customaryDiscard, trained } from '../src/ai/bidding';
+import { factsFor } from '../src/ai/facts';
 import { explain, describeHand, signed } from '../src/ai/explain';
 import { accuracy, gradeOption, skillOf } from '../src/ai/grade';
 import { decide, PERSONAS } from '../src/ai/personas';
@@ -23,7 +24,7 @@ import {
   type Seat,
 } from '../src/engine/hand';
 import { seededRng } from '../src/engine/rng';
-import { DEFAULT_RULES, PRESETS, type Rules } from '../src/engine/rules';
+import { BASELINE_RULES, PRESETS, type Rules } from '../src/engine/rules';
 import { dealOf, handAfter, play } from './helpers';
 
 const PASS: Action = { type: 'pass' };
@@ -101,7 +102,7 @@ describe('sampling hidden cards', () => {
   });
 
   it('gives the same analysis whatever the hidden cards really are', () => {
-    visitDecisions(DEFAULT_RULES, 10, 6, (h) => {
+    visitDecisions(BASELINE_RULES, 10, 6, (h) => {
       if (isForced(h)) return;
       const options = { layouts: 40, seed: 2 };
       expect(analyze(redact(h, h.turn), [3, 5], options)).toEqual(analyze(h, [3, 5], options));
@@ -122,7 +123,7 @@ describe('analysis', () => {
 
   it('passes junk, and calls it a mistake to order the right bower to an opponent', () => {
     const deal = dealOf(['AS KS 9D AH KC', '9H 10H QD 10D 9C', 'QS KH AD KD QC', '10S 9S QH JD 10C'], 'JS');
-    const analysis = run(startHand(DEFAULT_RULES, 0, deal));
+    const analysis = run(startHand(BASELINE_RULES, 0, deal));
     expect(analysis.options[0].action).toEqual(PASS);
     expect(analysis.options[0].cost).toBe(0);
     // Not a blunder: this hand is likely lost whatever you do.
@@ -165,7 +166,7 @@ describe('perfect play solver', () => {
       return (h.turn & 1) === (h.maker! & 1) ? Math.max(...values) : Math.min(...values);
     };
     let checked = 0;
-    visitDecisions(DEFAULT_RULES, 40, 11, (h) => {
+    visitDecisions(BASELINE_RULES, 40, 11, (h) => {
       if (h.phase !== 'play' || h.trickWinners.length < 2) return;
       expect(solveTricks(h)).toBe(brute(h));
       checked++;
@@ -175,7 +176,7 @@ describe('perfect play solver', () => {
 });
 
 describe('winning chances', () => {
-  const table = winTable(DEFAULT_RULES);
+  const table = winTable(BASELINE_RULES);
 
   it('are certain once a team has reached the target', () => {
     expect(table.chance(0, [10, 9], 0)).toBe(1);
@@ -195,12 +196,18 @@ describe('winning chances', () => {
   });
 
   it('solve thrown-in hands consistently', () => {
-    const rules = PRESETS[1].rules;
+    const rules = PRESETS.find((p) => p.id === 'classic')!.rules;
     const t = new WinTable(rules);
     const { points, thrownIn } = trained['plain-pass'].outcomes;
     let expected = thrownIn * t.notDealing(9, 9);
     for (const [net, p] of Object.entries(points)) if (Number(net) > 0) expected += p;
     expect(t.whenDealing(9, 9)).toBeCloseTo(expected, 3);
+  });
+
+  it.each([false, true])('at 9-9 match how often the dealer’s side scores (Canadian loner: %s)', (canadianLoner) => {
+    const rules = { ...BASELINE_RULES, canadianLoner };
+    // Measured separately, by scripts/train.ts and scripts/facts.ts.
+    expect(Math.abs(winTable(rules).whenDealing(9, 9) - factsFor(rules).dealerScores)).toBeLessThan(0.003);
   });
 });
 
@@ -224,7 +231,7 @@ describe('wording and grades', () => {
 
   it('files decisions under the right skill', () => {
     const deal = dealOf(['JS JC AS KS AH', '9D 10D 9H 10H 9C', 'QD KD QH KH 10C', 'AD JD JH QC KC'], 'QS');
-    const h = startHand(DEFAULT_RULES, 0, deal);
+    const h = startHand(BASELINE_RULES, 0, deal);
     expect(skillOf(h, PASS, { type: 'order', alone: false })).toBe('bidding');
     expect(skillOf(h, { type: 'order', alone: false }, { type: 'order', alone: true })).toBe('lone');
   });

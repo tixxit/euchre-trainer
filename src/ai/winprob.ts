@@ -2,7 +2,7 @@
 import type { Scores } from '../engine/game';
 import { teamOf, type Seat, type Team } from '../engine/hand';
 import type { Rules } from '../engine/rules';
-import { rulesKey, trainedFor } from './bidding';
+import { outcomesFor, rulesKey } from './bidding';
 
 /** Winning chances at every score for one rule set. */
 export class WinTable {
@@ -14,7 +14,7 @@ export class WinTable {
     const n = rules.target;
     this.target = n;
     this.dealing = Array.from({ length: n }, () => new Array<number>(n).fill(0.5));
-    const { points, thrownIn } = trainedFor(rules).outcomes;
+    const { points, thrownIn } = outcomesFor(rules);
     const outcomes = Object.entries(points).map(([net, p]) => ({ net: Number(net), p }));
     for (let total = 2 * n - 2; total >= 0; total--) {
       for (let a = Math.max(0, total - n + 1); a <= Math.min(n - 1, total); a++) {
@@ -68,7 +68,7 @@ const tables = new Map<string, WinTable>();
 
 /** The (cached) winning chances for a rule set. */
 export function winTable(rules: Rules): WinTable {
-  const key = `${rulesKey(rules)}-${rules.target}`;
+  const key = `${rulesKey(rules)}-${rules.canadianLoner}-${rules.target}`;
   let table = tables.get(key);
   if (!table) {
     table = new WinTable(rules);
