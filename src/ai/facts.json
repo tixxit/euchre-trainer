@@ -1,0 +1,228 @@
+{
+ "callByTrump": [
+  [
+   {
+    "hands": 27584,
+    "call": -1.561,
+    "pass": -0.946,
+    "euchred": 0.855
+   },
+   {
+    "hands": 63856,
+    "call": -1.346,
+    "pass": -0.75,
+    "euchred": 0.785
+   },
+   {
+    "hands": 45492,
+    "call": -0.796,
+    "pass": -0.166,
+    "euchred": 0.613
+   },
+   {
+    "hands": 11906,
+    "call": 0.207,
+    "pass": 0.387,
+    "euchred": 0.306
+   },
+   {
+    "hands": 1132,
+    "call": 1.057,
+    "pass": 0.767,
+    "euchred": 0.085
+   },
+   {
+    "hands": 30,
+    "call": 1.7,
+    "pass": 1.667,
+    "euchred": 0
+   }
+  ],
+  [
+   {
+    "hands": 26131,
+    "call": -0.326,
+    "pass": 0.227,
+    "euchred": 0.473
+   },
+   {
+    "hands": 61771,
+    "call": -0.022,
+    "pass": 0.431,
+    "euchred": 0.38
+   },
+   {
+    "hands": 45050,
+    "call": 0.618,
+    "pass": 0.545,
+    "euchred": 0.192
+   },
+   {
+    "hands": 12151,
+    "call": 1.135,
+    "pass": 0.464,
+    "euchred": 0.066
+   },
+   {
+    "hands": 1160,
+    "call": 1.488,
+    "pass": 0.284,
+    "euchred": 0.006
+   },
+   {
+    "hands": 21,
+    "call": 1.857,
+    "pass": -0.048,
+    "euchred": 0
+   }
+  ],
+  [
+   {
+    "hands": 15308,
+    "call": -1.435,
+    "pass": -0.917,
+    "euchred": 0.819
+   },
+   {
+    "hands": 43040,
+    "call": -1.29,
+    "pass": -0.601,
+    "euchred": 0.771
+   },
+   {
+    "hands": 35729,
+    "call": -0.66,
+    "pass": -0.063,
+    "euchred": 0.569
+   },
+   {
+    "hands": 10425,
+    "call": 0.378,
+    "pass": 0.379,
+    "euchred": 0.248
+   },
+   {
+    "hands": 1105,
+    "call": 1.171,
+    "pass": 0.504,
+    "euchred": 0.028
+   },
+   {
+    "hands": 23,
+    "call": 1.696,
+    "pass": 0,
+    "euchred": 0
+   }
+  ],
+  [
+   {
+    "hands": 0,
+    "call": null,
+    "pass": null,
+    "euchred": null
+   },
+   {
+    "hands": 14172,
+    "call": -1.315,
+    "pass": -0.193,
+    "euchred": 0.773
+   },
+   {
+    "hands": 40908,
+    "call": -0.371,
+    "pass": -0.213,
+    "euchred": 0.469
+   },
+   {
+    "hands": 34937,
+    "call": 0.661,
+    "pass": -0.276,
+    "euchred": 0.168
+   },
+   {
+    "hands": 10331,
+    "call": 1.3,
+    "pass": -0.389,
+    "euchred": 0.026
+   },
+   {
+    "hands": 1077,
+    "call": 1.786,
+    "pass": -0.559,
+    "euchred": 0
+   }
+  ]
+ ],
+ "callers": [
+  0.024,
+  0.272,
+  0.026,
+  0.409,
+  0.209,
+  0.055,
+  0.003,
+  0
+ ],
+ "lone": [
+  {
+   "holding": "Both bowers and ace, 4 trump",
+   "hands": 1111,
+   "sweep": 0.491,
+   "alone": 2.473,
+   "partner": 1.639
+  },
+  {
+   "holding": "Both bowers, 4 trump",
+   "hands": 1601,
+   "sweep": 0.462,
+   "alone": 2.385,
+   "partner": 1.614
+  },
+  {
+   "holding": "Right and ace, 4 trump",
+   "hands": 2137,
+   "sweep": 0.352,
+   "alone": 2.023,
+   "partner": 1.445
+  },
+  {
+   "holding": "Both bowers and ace, 3 trump",
+   "hands": 783,
+   "sweep": 0.336,
+   "alone": 2.007,
+   "partner": 1.456
+  },
+  {
+   "holding": "Right bower, 4 trump",
+   "hands": 1400,
+   "sweep": 0.33,
+   "alone": 1.929,
+   "partner": 1.357
+  },
+  {
+   "holding": "Both bowers, 3 trump",
+   "hands": 3108,
+   "sweep": 0.32,
+   "alone": 1.912,
+   "partner": 1.389
+  },
+  {
+   "holding": "Right and ace, 3 trump",
+   "hands": 4707,
+   "sweep": 0.165,
+   "alone": 1.113,
+   "partner": 1.07
+  },
+  {
+   "holding": "Right bower, 3 trump",
+   "hands": 7202,
+   "sweep": 0.125,
+   "alone": 0.893,
+   "partner": 0.898
+  }
+ ],
+ "euchred": 0.171,
+ "swept": 0.201,
+ "alone": 0.233,
+ "dealerScores": 0.68
+}
