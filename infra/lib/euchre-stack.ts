@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { CfnOutput, Duration, Stack, type StackProps } from "aws-cdk-lib";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
@@ -9,26 +10,38 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import type { Construct } from "constructs";
 
+/** A hostname and the existing Route 53 hosted zone it lies in. */
+export interface Host {
+  name: string;
+  zone: route53.HostedZoneAttributes;
+}
+
 /** Settings of {@link EuchreStack}. */
 export interface EuchreStackProps extends StackProps {
-  /** Hostname the site is served at. It must lie inside `zone`. */
-  domainName: string;
-  /** Existing Route 53 hosted zone that gets the site's DNS records. */
-  zone: route53.HostedZoneAttributes;
+  /** Where the site is served. */
+  primary: Host;
+  /** Another hostname, which redirects to the primary one. */
+  redirect: Host;
 }
 
 const dist = path.resolve(import.meta.dirname, "../../dist");
 
-/** Serves the built site in `dist/` over HTTPS at one hostname. */
+/** Serves the built site in `dist/` over HTTPS at one hostname, and redirects another to it. */
 export class EuchreStack extends Stack {
   constructor(scope: Construct, id: string, props: EuchreStackProps) {
     super(scope, id, props);
 
-    const zone = route53.HostedZone.fromHostedZoneAttributes(this, "Zone", props.zone);
+    const { primary, redirect } = props;
+    const primaryZone = route53.HostedZone.fromHostedZoneAttributes(this, "PrimaryZone", primary.zone);
+    const redirectZone = route53.HostedZone.fromHostedZoneAttributes(this, "RedirectZone", redirect.zone);
 
     const certificate = new acm.Certificate(this, "Certificate", {
-      domainName: props.domainName,
-      validation: acm.CertificateValidation.fromDns(zone),
+      domainName: primary.name,
+      subjectAlternativeNames: [redirect.name],
+      validation: acm.CertificateValidation.fromDnsMultiZone({
+        [primary.name]: primaryZone,
+        [redirect.name]: redirectZone,
+      }),
     });
 
     // Private bucket; only CloudFront can read it (origin access control).
@@ -38,8 +51,17 @@ export class EuchreStack extends Stack {
       enforceSSL: true,
     });
 
+    const redirectFunction = new cloudfront.Function(this, "Redirect", {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        readFileSync(path.resolve(import.meta.dirname, "../functions/redirect.js"), "utf8")
+          .replace("__PRIMARY_HOST__", primary.name),
+      ),
+      comment: `Redirect to ${primary.name}`,
+    });
+
     const distribution = new cloudfront.Distribution(this, "Distribution", {
-      domainNames: [props.domainName],
+      domainNames: [primary.name, redirect.name],
       certificate,
       defaultRootObject: "index.html",
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
@@ -49,12 +71,19 @@ export class EuchreStack extends Stack {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+        functionAssociations: [
+          { function: redirectFunction, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+        ],
       },
     });
 
     const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(distribution));
-    new route53.ARecord(this, "A", { zone, recordName: props.domainName, target });
-    new route53.AaaaRecord(this, "AAAA", { zone, recordName: props.domainName, target });
+    new route53.ARecord(this, "PrimaryA", { zone: primaryZone, recordName: primary.name, target });
+    new route53.AaaaRecord(this, "PrimaryAAAA", { zone: primaryZone, recordName: primary.name, target });
+    // These were the site's first records. Renaming them would make
+    // CloudFormation create duplicates before deleting the old ones, and fail.
+    new route53.ARecord(this, "A", { zone: redirectZone, recordName: redirect.name, target });
+    new route53.AaaaRecord(this, "AAAA", { zone: redirectZone, recordName: redirect.name, target });
 
     // Files in assets/ have a hash in their name, so browsers can keep them for
     // good. Old ones stay in the bucket for pages still open on an older build.
@@ -82,7 +111,7 @@ export class EuchreStack extends Stack {
     });
     pages.node.addDependency(assets);
 
-    new CfnOutput(this, "Url", { value: `https://${props.domainName}` });
+    new CfnOutput(this, "Url", { value: `https://${primary.name}` });
     new CfnOutput(this, "DistributionId", { value: distribution.distributionId });
     new CfnOutput(this, "BucketName", { value: bucket.bucketName });
   }

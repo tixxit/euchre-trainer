@@ -22,7 +22,7 @@ any folder. Over HTTPS it can be added to a phone's home screen and works offlin
 
 ## Deploy
 
-The site is served at https://euchre.tomswitzer.net. To publish the current code:
+The site is served at https://euchre.tomswitzer.com. To publish the current code:
 
 ```bash
 npm run deploy

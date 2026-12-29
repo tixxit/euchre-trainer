@@ -1,13 +1,16 @@
 # Hosting
 
 AWS CDK stack `EuchreTrainerSite` (us-east-1) that serves `../dist` at
-https://euchre.tomswitzer.net. It is separate from the `TomSwitzerSite` stack
-behind tomswitzer.com and only shares the `tomswitzer.net` hosted zone with it.
+https://euchre.tomswitzer.com. It is separate from the `TomSwitzerSite` stack
+behind tomswitzer.com and only shares the two hosted zones with it.
 
 - **S3**: a private bucket that only CloudFront can read (origin access control).
 - **CloudFront**: HTTPS, HTTP/2+3, and AWS's managed security-headers policy.
-- **ACM**: a certificate for the hostname, validated through DNS.
-- **Route 53**: A and AAAA alias records for the hostname.
+- **CloudFront Function** ([functions/redirect.js](functions/redirect.js)):
+  301-redirects `euchre.tomswitzer.net` to `euchre.tomswitzer.com`, keeping the
+  path and query string.
+- **ACM**: one certificate for both hostnames, validated through DNS.
+- **Route 53**: A and AAAA alias records for both hostnames.
 
 ## Deploy
 
