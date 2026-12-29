@@ -2,25 +2,26 @@
 import { PRESETS, sameRules, TARGETS, type Rules } from '../engine/rules';
 
 const TOGGLES: { key: Exclude<keyof Rules, 'target'>; name: string; about: string }[] = [
-  { key: 'stickTheDealer', name: 'Stick the dealer', about: 'The dealer must name trump if everyone passes twice.' },
-  { key: 'joker', name: 'Joker (Benny)', about: 'Adds a 25th card that beats both bowers.' },
-  { key: 'canadianLoner', name: 'Canadian loner', about: 'Order up your partner and you must play alone.' },
-  { key: 'defendAlone', name: 'Defend alone', about: 'Take on a loner by yourself: a euchre pays 4.' },
+  { key: 'stickTheDealer', name: 'Stick the dealer', about: 'If everyone passes twice, the dealer must name trump instead of throwing the hand in.' },
+  { key: 'joker', name: 'Joker (Benny)', about: 'Adds a 25th card that is always the highest trump, above both bowers.' },
+  { key: 'canadianLoner', name: 'Canadian loner', about: 'If you order up your partner, you must play the hand alone.' },
+  { key: 'defendAlone', name: 'Defend alone', about: 'When an opponent goes alone, you can defend without your partner and score 4 for a euchre.' },
 ];
 
-/** Preset buttons plus individual switches. */
+/** Rule sets, each with a one-sentence summary, plus individual switches. */
 export function RulesPicker({ rules, onChange }: { rules: Rules; onChange: (rules: Rules) => void }) {
   const preset = PRESETS.find((p) => sameRules(p.rules, rules));
   return (
     <div className="rules">
-      <div className="chips" role="group" aria-label="Rule sets">
+      <div className="choices" role="group" aria-label="Rule sets">
         {PRESETS.map((p) => (
-          <button key={p.id} type="button" className="chip" aria-pressed={preset === p} onClick={() => onChange(p.rules)}>
-            {p.name}
+          <button key={p.id} type="button" className="choice" aria-pressed={preset === p} onClick={() => onChange(p.rules)}>
+            <b>{p.name}</b>
+            <small>{p.summary}</small>
           </button>
         ))}
       </div>
-      <p className="muted">{preset ? preset.summary : 'Your own mix of rules.'}</p>
+      {!preset && <p className="muted">You’re using your own mix of rules.</p>}
       <details>
         <summary>Adjust the rules</summary>
         <div className="field">
