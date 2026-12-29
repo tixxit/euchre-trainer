@@ -64,3 +64,7 @@ habits of the characters at your table.
 | `npm run facts` | Recompute the figures quoted in the guide |
 | `npm run arena` | Compare playing methods |
 | `npm run leaks` | Find where the playing policy loses points |
+
+## License
+
+[MIT](LICENSE)
