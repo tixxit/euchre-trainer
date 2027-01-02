@@ -3,17 +3,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { replayHand } from '../engine/game';
 import { applyAction, cloneHand, partnerOf, teamOf, type HandState } from '../engine/hand';
 import { actionLabel, percent } from '../ai/explain';
-import { accuracy, GRADES, SKILL_NAMES } from '../ai/grade';
+import { accuracy, SKILL_NAMES } from '../ai/grade';
 import { solveTricks } from '../ai/solver';
 import { winTable } from '../ai/winprob';
 import { decisionsIn, judge, withAnalysis, YOU, type Judged } from '../app/game';
 import type { GameRecord } from '../app/storage';
 import { requestAnalysis } from '../worker/client';
-import { AdviceView, GradeBadge } from './Advice';
-import { SuitText } from './Cards';
+import { AdviceView } from './Advice';
 import { Hand } from './Hand';
 import { LineChart, type ChartPoint } from './LineChart';
 import { resultText, seatNames } from './Play';
+import { GameReport, ReplayLayout, type Moment, type Verdict } from './ReviewParts';
 import { SeatMarks, Table, Tricks } from './Table';
 
 /** Props of {@link Review}. */
@@ -21,12 +21,6 @@ interface ReviewProps {
   game: GameRecord;
   onChange: (update: (game: GameRecord) => GameRecord) => void;
   onBack: () => void;
-}
-
-/** A point in the game: a hand and the number of actions already taken in it. */
-interface Moment {
-  hand: number;
-  step: number;
 }
 
 /** The review page for a finished or running game. */
@@ -54,89 +48,38 @@ export function Review({ game, onChange, onBack }: ReviewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key identifies the decision
   }, [missingKey]);
 
+  const verdicts = judged.map((j): Verdict => ({
+    key: j.key,
+    hand: j.hand,
+    step: j.step,
+    grade: j.grade,
+    cost: j.cost,
+    chosen: actionLabel(j.state, j.chosen),
+    better: actionLabel(j.state, j.analysis.options[0].action),
+    skill: SKILL_NAMES[j.skill],
+  }));
   if (moment) {
-    return <HandReplay game={view} names={names} judged={judged} moment={moment} onMove={setMoment} onBack={() => setMoment(null)} />;
+    const here = judged.find((j) => j.hand === moment.hand && j.step === moment.step);
+    return <HandReplay game={view} names={names} verdicts={verdicts} here={here} moment={moment} onMove={setMoment} onBack={() => setMoment(null)} />;
   }
-
-  const costly = judged.filter((j) => j.grade !== 'best' && j.grade !== 'fine').sort((a, b) => b.cost - a.cost);
   return (
-    <main className="page review">
-      <button type="button" className="link back" onClick={onBack}>‹ Back</button>
-      <h1>{game.winner === null ? 'Game so far' : game.winner === teamOf(YOU) ? 'You won' : 'You lost'}, {game.scores[0]}–{game.scores[1]}</h1>
-      <p className="lede">With {names[2]}, against {names[1]} and {names[3]}.</p>
-      {missing && <p className="working">Checking your decisions: {judged.length} of {decisions.length} done…</p>}
-      {judged.length > 0 && <Report judged={judged} />}
+    <GameReport
+      title={`${game.winner === null ? 'Game so far' : game.winner === teamOf(YOU) ? 'You won' : 'You lost'}, ${game.scores[0]}–${game.scores[1]}`}
+      lede={`With ${names[2]}, against ${names[1]} and ${names[3]}.`}
+      verdicts={verdicts}
+      decisions={decisions.length}
+      hands={view.hands.map((r) => ({ text: resultText(replayHand(game.rules, r), names), before: `${r.scoresBefore[0]}–${r.scoresBefore[1]}` }))}
+      accuracy={accuracy(judged.map((j) => j.cost))}
+      formatCost={(cost) => `−${cost.toFixed(2)}`}
+      formatTotal={(cost) => cost.toFixed(1)}
+      unit="points given up"
+      worthMention={0.2}
+      finePrint="Moves are judged only on what you could know at the time, never on how the cards turned out. A sound call can still be euchred."
+      onOpen={setMoment}
+      onBack={onBack}
+    >
       {played > 0 && <WinChart game={view} />}
-
-      <h2>Where it cost you</h2>
-      {costly.length === 0 ? (
-        <p>{missing ? 'Nothing yet.' : 'Nothing worth mentioning. Well played.'}</p>
-      ) : (
-        <ol className="moments">
-          {costly.slice(0, 6).map((j) => (
-            <li key={j.key}>
-              <button type="button" onClick={() => setMoment({ hand: j.hand, step: j.step })}>
-                <GradeBadge grade={j.grade} />
-                <span className="moment-text">
-                  Hand {j.hand + 1}: <SuitText>{actionLabel(j.state, j.chosen)}</SuitText>
-                  <small>Better: <SuitText>{actionLabel(j.state, j.analysis.options[0].action)}</SuitText></small>
-                </span>
-                <span className="num">−{j.cost.toFixed(2)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      <h2>Hand by hand</h2>
-      <ol className="hand-list">
-        {view.hands.map((record, i) => {
-          const h = replayHand(game.rules, record);
-          const mine = judged.filter((j) => j.hand === i);
-          return (
-            <li key={i}>
-              <button type="button" onClick={() => setMoment({ hand: i, step: mine[0]?.step ?? 0 })}>
-                <span className="hand-no">{i + 1}</span>
-                <span className="moment-text">
-                  {resultText(h, names)}
-                  <small>{record.scoresBefore[0]}–{record.scoresBefore[1]} before</small>
-                </span>
-                <span className="grade-dots">
-                  {mine.map((j) => <GradeBadge key={j.key} grade={j.grade} named={false} />)}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="fine-print">
-        Moves are judged only on what you could know at the time, never on how the cards turned out. A sound call can still be euchred.
-      </p>
-    </main>
-  );
-}
-
-function Report({ judged }: { judged: Judged[] }) {
-  const total = judged.reduce((sum, j) => sum + j.cost, 0);
-  const bySkill = new Map<Judged['skill'], number>();
-  for (const j of judged) bySkill.set(j.skill, (bySkill.get(j.skill) ?? 0) + j.cost);
-  const worst = [...bySkill].sort((a, b) => b[1] - a[1])[0];
-  return (
-    <section className="report">
-      <div className="tiles">
-        <div className="tile"><b>{Math.round(accuracy(judged.map((j) => j.cost)))}%</b><span>accuracy</span></div>
-        <div className="tile"><b>{total.toFixed(1)}</b><span>points given up</span></div>
-        <div className="tile"><b>{judged.length}</b><span>decisions</span></div>
-      </div>
-      <ul className="grade-counts">
-        {GRADES.map((g) => (
-          <li key={g}><GradeBadge grade={g} /> <b>{judged.filter((j) => j.grade === g).length}</b></li>
-        ))}
-      </ul>
-      {worst && worst[1] >= 0.2 && (
-        <p>Most of the cost came from <b>{SKILL_NAMES[worst[0]].toLowerCase()}</b>: {worst[1].toFixed(1)} of {total.toFixed(1)} points.</p>
-      )}
-    </section>
+    </GameReport>
   );
 }
 
@@ -172,67 +115,43 @@ function WinChart({ game }: { game: GameRecord }) {
 interface HandReplayProps {
   game: GameRecord;
   names: string[];
-  judged: Judged[];
+  verdicts: Verdict[];
+  /** The player's decision at this moment, if it is one. */
+  here: Judged | undefined;
   moment: Moment;
   onMove: (moment: Moment) => void;
   onBack: () => void;
 }
 
-function HandReplay({ game, names, judged, moment, onMove, onBack }: HandReplayProps) {
-  const [reveal, setReveal] = useState(false);
+function HandReplay({ game, names, verdicts, here, moment, onMove, onBack }: HandReplayProps) {
   const record = game.hands[moment.hand];
   const state = useMemo(() => replayHand(game.rules, record, moment.step), [game.rules, record, moment.step]);
   const final = useMemo(() => replayHand(game.rules, record), [game.rules, record]);
-  const mine = judged.filter((j) => j.hand === moment.hand);
-  const here = mine.find((j) => j.step === moment.step);
-  const nextKey = mine.find((j) => j.step > moment.step);
   const steps = record.actions.length;
-  const go = (step: number): void => onMove({ hand: moment.hand, step: Math.min(Math.max(step, 0), steps) });
-  const upcoming = moment.step < steps ? record.actions[moment.step] : null;
   const actor = state.turn === YOU ? 'You' : names[state.turn];
-
   return (
-    <main className="page replay">
-      <button type="button" className="link back" onClick={onBack}>‹ Whole game</button>
-      <h1>Hand {moment.hand + 1}</h1>
-      <p className="lede">{resultText(final, names)}</p>
-      <div className="replay-grid">
-        <div>
-          <div className="replay-table">
-            <Table hand={state} names={names} reveal={reveal} holdTrick />
-            <div className="you-bar">
-              <span className="nameplate"><span className="name">You</span><SeatMarks hand={state} seat={YOU} /></span>
-              <Tricks n={state.trickWinners.filter((w) => w === YOU).length} />
-            </div>
-            <Hand hand={state} selected={here && 'card' in here.chosen ? here.chosen.card : null} />
+    <ReplayLayout
+      moment={moment}
+      steps={steps}
+      hands={game.hands.length}
+      verdicts={verdicts}
+      result={resultText(final, names)}
+      upcoming={moment.step < steps ? `${actor}: ${actionLabel(state, record.actions[moment.step])}` : null}
+      table={(reveal) => (
+        <>
+          <Table hand={state} names={names} reveal={reveal} holdTrick />
+          <div className="you-bar">
+            <span className="nameplate"><span className="name">You</span><SeatMarks hand={state} seat={YOU} /></span>
+            <Tricks n={state.trickWinners.filter((w) => w === YOU).length} />
           </div>
-          <div className="stepper">
-            <button type="button" className="btn" onClick={() => go(moment.step - 1)} disabled={moment.step === 0} aria-label="Step back">‹</button>
-            <span>{upcoming ? <SuitText>{`${actor}: ${actionLabel(state, upcoming)}`}</SuitText> : 'End of hand'}</span>
-            <button type="button" className="btn" onClick={() => go(moment.step + 1)} disabled={moment.step === steps} aria-label="Step forward">›</button>
-          </div>
-          <div className="replay-tools">
-            <label className="switch">
-              <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} />
-              <span>Show everyone’s cards</span>
-            </label>
-            {nextKey ? (
-              <button type="button" className="btn" onClick={() => go(nextKey.step)}>Your next decision</button>
-            ) : moment.hand < game.hands.length - 1 ? (
-              <button type="button" className="btn" onClick={() => onMove({ hand: moment.hand + 1, step: judged.find((j) => j.hand === moment.hand + 1)?.step ?? 0 })}>Next hand</button>
-            ) : null}
-          </div>
-        </div>
-        <div className="replay-advice">
-          {here ? (
-            <AdviceView key={here.key} hand={here.state} scores={here.scores} analysis={here.analysis} chosen={here.chosen} />
-          ) : (
-            <p>Step to one of your own decisions to see what the analysis thought of it.</p>
-          )}
-          <Hindsight final={final} record={record} />
-        </div>
-      </div>
-    </main>
+          <Hand hand={state} selected={here && 'card' in here.chosen ? here.chosen.card : null} />
+        </>
+      )}
+      advice={here ? <AdviceView key={here.key} hand={here.state} scores={here.scores} analysis={here.analysis} chosen={here.chosen} /> : null}
+      footer={<Hindsight final={final} record={record} />}
+      onMove={onMove}
+      onBack={onBack}
+    />
   );
 }
 

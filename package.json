@@ -12,8 +12,10 @@
     "typecheck": "tsc --noEmit",
     "train": "tsx scripts/train.ts",
     "arena": "tsx scripts/arena.ts",
+    "trump-arena": "tsx scripts/trump-arena.ts",
     "phone": "vite build && vite preview --host",
     "facts": "tsx scripts/facts.ts",
+    "trump-facts": "tsx scripts/trump-facts.ts",
     "leaks": "tsx scripts/leaks.ts",
     "deploy": "npm test && npm run build && npm --prefix infra run deploy"
   },

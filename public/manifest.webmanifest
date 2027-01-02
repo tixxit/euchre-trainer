@@ -1,7 +1,7 @@
 {
   "name": "Euchre Trainer",
   "short_name": "Euchre",
-  "description": "Play euchre, get advice when you ask, and review every decision.",
+  "description": "Play euchre or Trump, get advice when you ask, and review every decision.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

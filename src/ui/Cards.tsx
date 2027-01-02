@@ -18,9 +18,8 @@ export function SuitIcon({ suit }: { suit: Suit }) {
   );
 }
 
-/** Props of {@link CardFace}. */
-interface CardFaceProps {
-  card: Card;
+/** What can be done with a card on screen, whichever deck it is from. */
+export interface CardOptions {
   /** Makes the card a button. */
   onClick?: () => void;
   disabled?: boolean;
@@ -32,42 +31,68 @@ interface CardFaceProps {
   className?: string;
 }
 
-/** A face-up playing card; its size follows the `--cw` CSS variable. */
-export function CardFace({ card, onClick, disabled, selected, dim, tag, className = '' }: CardFaceProps) {
-  const joker = card === JOKER;
-  const classes = ['card', joker ? 'joker' : isRed(printedSuit(card)) ? 'red' : 'black', className];
+/** Props of {@link CardView}. */
+interface CardViewProps extends CardOptions {
+  /** Spoken name, such as "jack of spades". */
+  name: string;
+  /** Colour class: `red`, `black` or `joker`. */
+  color: string;
+  children: ReactNode;
+}
+
+/** The card itself, around whatever is printed on it. Its size follows the `--cw` CSS variable. */
+function CardView({ name, color, children, onClick, disabled, selected, dim, tag, className = '' }: CardViewProps) {
+  const classes = ['card', color, className];
   if (selected) classes.push('selected');
   if (dim) classes.push('dim');
-  const body = joker ? (
-    <>
-      <span className="index">★</span>
-      <span className="pip joker-pip">Benny</span>
-    </>
-  ) : (
-    <>
-      <span className="index">
-        {RANK_LABELS[rankOf(card)]}
-        <SuitIcon suit={printedSuit(card)} />
-      </span>
-      <span className="pip">
-        <SuitIcon suit={printedSuit(card)} />
-      </span>
-    </>
-  );
   const mark = tag ? <span className="card-tag">{tag}</span> : null;
   if (!onClick) {
     return (
-      <span className={classes.join(' ')} role="img" aria-label={cardName(card)}>
-        {body}
+      <span className={classes.join(' ')} role="img" aria-label={name}>
+        {children}
         {mark}
       </span>
     );
   }
   return (
-    <button type="button" className={classes.join(' ')} onClick={onClick} disabled={disabled} aria-label={cardName(card)} aria-pressed={selected}>
-      {body}
+    <button type="button" className={classes.join(' ')} onClick={onClick} disabled={disabled} aria-label={name} aria-pressed={selected}>
+      {children}
       {mark}
     </button>
+  );
+}
+
+/** Props of {@link SuitedCard}. */
+interface SuitedCardProps extends CardOptions {
+  name: string;
+  /** Short rank, such as "10" or "J". */
+  rank: string;
+  suit: Suit;
+}
+
+/** A face-up card with a rank and a suit. */
+export function SuitedCard({ rank, suit, ...rest }: SuitedCardProps) {
+  return (
+    <CardView color={isRed(suit) ? 'red' : 'black'} {...rest}>
+      <span className="index">
+        {rank}
+        <SuitIcon suit={suit} />
+      </span>
+      <span className="pip">
+        <SuitIcon suit={suit} />
+      </span>
+    </CardView>
+  );
+}
+
+/** A face-up card of the euchre deck. */
+export function CardFace({ card, ...rest }: CardOptions & { card: Card }) {
+  if (card !== JOKER) return <SuitedCard name={cardName(card)} rank={RANK_LABELS[rankOf(card)]} suit={printedSuit(card)} {...rest} />;
+  return (
+    <CardView name={cardName(card)} color="joker" {...rest}>
+      <span className="index">★</span>
+      <span className="pip joker-pip">Benny</span>
+    </CardView>
   );
 }
 

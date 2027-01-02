@@ -1,5 +1,5 @@
 /** Playing a game: the table, the player's hand, advice on request, and hand summaries. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sortForDisplay, SUIT_NAMES } from '../engine/cards';
 import { isSitting, playable, teamOf, type Action, type HandState, type Seat } from '../engine/hand';
 import { seededRng, randomSeed } from '../engine/rng';
@@ -15,10 +15,12 @@ import { AdviceView, GradeBadge } from './Advice';
 import { BidPanel } from './BidPanel';
 import { Hand } from './Hand';
 import { SuitText } from './Cards';
+import { HandSummary } from './HandSummary';
 import { ScoreBar } from './Score';
 import { Sheet } from './Sheet';
 import { SeatMarks, Table, Tricks } from './Table';
 import { Tracker } from './Tracker';
+import { usePlay } from './usePlay';
 
 /** Names shown at the table for a game's players. */
 export function seatNames(game: GameRecord): string[] {
@@ -35,16 +37,6 @@ interface PlayProps {
   onNewGame: () => void;
 }
 
-type Panel = 'advice' | 'tracker' | 'menu' | 'summary' | null;
-
-/** A blunder held back for confirmation. */
-interface Warning {
-  /** Decision it belongs to; it lapses once the game moves on. */
-  key: string;
-  action: Action;
-  analysis: Analysis;
-}
-
 const rng = seededRng(randomSeed());
 
 /** The game screen. */
@@ -58,93 +50,36 @@ export function Play({ game, settings, onChange, onLeave, onReview, onNewGame }:
   const yourTurn = hand.phase !== 'done' && hand.turn === YOU;
   const forced = yourTurn && isForced(hand);
 
-  // After a trick is completed it stays on the table briefly.
   const trickDone = hand.plays.length > 0 && hand.plays.length === hand.trickStart;
-  const [collected, setCollected] = useState(trickDone ? key : '');
-  const holding = trickDone && collected !== key;
-  const [panel, setPanel] = useState<Panel>(null);
   const [player, setPlayer] = useState<Persona | null>(null);
-  const [warning, setWarning] = useState<Warning | null>(null);
-  const [verdictKey, setVerdictKey] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const analysis = game.analyses[key];
 
-  useEffect(() => {
-    if (!holding) return;
-    const timer = setTimeout(() => setCollected(key), settings.pace * 1.7);
-    return () => clearTimeout(timer);
-  }, [holding, key, settings.pace]);
-
-  // Computer players, and the player's own last card, move by themselves.
-  useEffect(() => {
-    if (holding || hand.phase === 'done') return;
-    if (yourTurn && !(forced && hand.trickWinners.length === 4)) return;
-    const timer = setTimeout(() => {
-      const action: Action = yourTurn
-        ? { type: 'play', card: sortForDisplay(hand.hands[YOU], null)[0] }
-        : decide(personaById(game.players[hand.turn]), hand, record.scoresBefore, rng);
-      onChange((g) => withActionAt(g, key, action));
-    }, settings.pace);
-    return () => clearTimeout(timer);
-  }, [holding, hand, key, yourTurn, forced, game.players, record.scoresBefore, onChange, settings.pace]);
-
-  /** Analyses the current decision once and stores the result with the game. */
-  const inFlight = useRef(new Map<string, Promise<Analysis>>());
-  const analyse = useCallback(
-    (at: string, state: HandState): Promise<Analysis> => {
-      const known = game.analyses[at];
-      if (known) return Promise.resolve(known);
-      let running = inFlight.current.get(at);
-      if (!running) {
-        running = requestAnalysis(state, record.scoresBefore).then((result) => {
-          onChange((g) => withAnalysis(g, at, result));
-          return result;
-        });
-        inFlight.current.set(at, running);
-        running.catch((e: Error) => {
-          inFlight.current.delete(at);
-          setProblem(e.message);
-        });
-      }
-      return running;
+  const request = useCallback((state: HandState) => requestAnalysis(state, record.scoresBefore), [record.scoresBefore]);
+  const onAction = useCallback((at: string, action: Action) => onChange((g) => withActionAt(g, at, action)), [onChange]);
+  const onAnalysis = useCallback((at: string, result: Analysis) => onChange((g) => withAnalysis(g, at, result)), [onChange]);
+  const play = usePlay<HandState, Action, Analysis>({
+    hand,
+    decision: key,
+    analyses: game.analyses,
+    yourTurn,
+    forced,
+    trickDone,
+    over: hand.phase === 'done',
+    coaching: settings.coaching,
+    pace: settings.pace,
+    autoMove: () => {
+      if (!yourTurn) return decide(personaById(game.players[hand.turn]), hand, record.scoresBefore, rng);
+      return forced && hand.trickWinners.length === 4 ? { type: 'play', card: sortForDisplay(hand.hands[YOU], null)[0] } : null;
     },
-    [game.analyses, record.scoresBefore, onChange],
-  );
-
-  const act = useCallback((action: Action) => {
-    setPanel(null);
-    setWarning(null);
-    onChange((g) => withActionAt(g, key, action));
-  }, [onChange, key]);
-  // The decision whose answer is being checked, so that a second tap is ignored.
-  const checking = useRef<string | null>(null);
-
-  const choose = (action: Action): void => {
-    if (!yourTurn || holding || checking.current === key) return;
-    if (forced) return act(action);
-    const running = analyse(key, hand);
-    if (settings.coaching === 'warn') {
-      checking.current = key;
-      void running.then((result) => {
-        const grade = gradeOption(optionFor(result, action));
-        if (grade !== 'mistake' && grade !== 'blunder') return act(action);
-        // Free the player to choose again. After an accepted move it stays
-        // blocked, since a tap may still arrive before the table is redrawn.
-        checking.current = null;
-        setWarning({ key, action, analysis: result });
-      }, () => act(action));
-      return;
-    }
-    if (settings.coaching === 'grade') setVerdictKey(key);
-    act(action);
-  };
+    request,
+    isCostly: (result, action) => ['mistake', 'blunder'].includes(gradeOption(optionFor(result, action))),
+    onAction,
+    onAnalysis,
+  });
+  const { holding, panel, setPanel, warning, verdictKey, analyse, choose } = play;
 
   const done = hand.phase === 'done' && !holding;
   const finished = done && game.winner !== null;
-
-  useEffect(() => {
-    if (done) setPanel('summary');
-  }, [done, handIndex]);
 
   const legal = yourTurn && !holding ? (hand.phase === 'play' ? playable(hand) : hand.phase === 'discard' ? hand.hands[YOU] : 0) : 0;
   const canAsk = yourTurn && !holding && !forced;
@@ -164,7 +99,7 @@ export function Play({ game, settings, onChange, onLeave, onReview, onNewGame }:
         hand={hand}
         names={names}
         holdTrick={holding}
-        onTapTrick={() => holding && setCollected(key)}
+        onTapTrick={play.collect}
         onTapPlayer={(seat: Seat) => setPlayer(personaById(game.players[seat]))}
       >
         {yourTurn && !holding && hand.phase !== 'play' && <BidPanel key={key} hand={hand} names={names} onAction={choose} />}
@@ -186,11 +121,7 @@ export function Play({ game, settings, onChange, onLeave, onReview, onNewGame }:
             type="button"
             className="btn analyze"
             disabled={!canAsk}
-            onClick={() => {
-              setVerdictKey(null);
-              setPanel('advice');
-              void analyse(key, hand).catch(() => undefined);
-            }}
+            onClick={play.ask}
           >
             Analyze
           </button>
@@ -208,13 +139,13 @@ export function Play({ game, settings, onChange, onLeave, onReview, onNewGame }:
       </section>
 
       {panel === 'advice' && (
-        <Sheet title="Analysis" onClose={() => { setPanel(null); setVerdictKey(null); }}>
+        <Sheet title="Analysis" onClose={() => { setPanel(null); play.clearVerdict(); }}>
           {verdictHere ? (
             <VerdictAdvice game={game} verdictKey={verdictKey!} />
           ) : analysis && yourTurn ? (
             <AdviceView hand={hand} scores={record.scoresBefore} analysis={analysis} />
-          ) : problem ? (
-            <p role="alert">The analysis did not run: {problem}. Close this and try again.</p>
+          ) : play.problem ? (
+            <p role="alert">The analysis did not run: {play.problem}. Close this and try again.</p>
           ) : (
             <p className="working">Playing out the possible hands…</p>
           )}
@@ -245,27 +176,27 @@ export function Play({ game, settings, onChange, onLeave, onReview, onNewGame }:
           <p>{player.habits}</p>
         </Sheet>
       )}
-      {warning?.key === key && (
-        <Sheet title="Sure about that?" onClose={() => setWarning(null)}>
+      {warning && (
+        <Sheet title="Sure about that?" onClose={() => play.dismissWarning()}>
           <p>
             <GradeBadge grade={gradeOption(optionFor(warning.analysis, warning.action))} />{' '}
             <SuitText>{actionLabel(hand, warning.action)}</SuitText> costs about {optionFor(warning.analysis, warning.action).cost.toFixed(2)} points on average.
           </p>
           <div className="stack">
-            <button type="button" className="btn primary" onClick={() => setWarning(null)}>Think again</button>
-            <button type="button" className="btn" onClick={() => { setWarning(null); setPanel('advice'); }}>Show me why</button>
-            <button type="button" className="btn" onClick={() => act(warning.action)}>Play it anyway</button>
+            <button type="button" className="btn primary" onClick={() => play.dismissWarning()}>Think again</button>
+            <button type="button" className="btn" onClick={() => { play.dismissWarning(); setPanel('advice'); }}>Show me why</button>
+            <button type="button" className="btn" onClick={() => play.act(warning.action)}>Play it anyway</button>
           </div>
         </Sheet>
       )}
       {done && panel === 'summary' && (
-        <HandSummary
+        <EuchreSummary
           game={game}
           hand={hand}
           names={names}
           finished={finished}
           onAnalyse={analyse}
-          onNext={() => { setPanel(null); setVerdictKey(null); onChange(withNextHand); }}
+          onNext={() => { setPanel(null); play.clearVerdict(); onChange(withNextHand); }}
           onReview={() => onReview(game)}
           onNewGame={onNewGame}
         />
@@ -295,7 +226,7 @@ export function resultText(hand: HandState, names: string[]): string {
   return `${call} and took ${r.makerTricks === 5 ? 'all five tricks' : `${r.makerTricks} tricks`}: ${points} to ${side}.`;
 }
 
-interface HandSummaryProps {
+interface EuchreSummaryProps {
   game: GameRecord;
   hand: HandState;
   names: string[];
@@ -306,12 +237,10 @@ interface HandSummaryProps {
   onNewGame: () => void;
 }
 
-function HandSummary({ game, hand, names, finished, onAnalyse, onNext, onReview, onNewGame }: HandSummaryProps) {
+function EuchreSummary({ game, hand, names, finished, onAnalyse, ...actions }: EuchreSummaryProps) {
   const index = game.hands.length - 1;
   const decisions = useMemo(() => decisionsInHand(game, index), [game, index]);
   const judged = judge(game, decisions);
-  const slips = judged.filter((j) => j.grade !== 'best' && j.grade !== 'fine').sort((a, b) => b.cost - a.cost);
-  const waiting = decisions.length - judged.length;
 
   useEffect(() => {
     for (const d of decisions) if (!game.analyses[d.key]) void onAnalyse(d.key, d.state).catch(() => undefined);
@@ -320,41 +249,16 @@ function HandSummary({ game, hand, names, finished, onAnalyse, onNext, onReview,
   const won = game.winner === teamOf(YOU);
   const title = finished ? (won ? 'You win the game' : 'They win the game') : hand.result!.thrownIn ? 'Thrown in' : hand.result!.winner === teamOf(YOU) ? 'Your side scores' : 'Their side scores';
   return (
-    <Sheet title={title} onClose={finished ? onReview : onNext}>
-      <p>{resultText(hand, names)}</p>
-      {finished && <p>Final score {game.scores[0]}–{game.scores[1]}.</p>}
-      <h3>Your decisions</h3>
-      {decisions.length === 0 ? (
-        <p>You had no real choices this hand.</p>
-      ) : waiting > 0 ? (
-        <p className="working">Checking {waiting} decision{waiting === 1 ? '' : 's'}…</p>
-      ) : slips.length === 0 ? (
-        <p>All {decisions.length} were sound.</p>
-      ) : (
-        <ul className="slips">
-          {slips.map((j) => (
-            <li key={j.key}>
-              <GradeBadge grade={j.grade} />
-              <span>
-                <SuitText>{`${actionLabel(j.state, j.chosen)}. Better: ${actionLabel(j.state, j.analysis.options[0].action)}.`}</SuitText>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="stack">
-        {finished ? (
-          <>
-            <button type="button" className="btn primary" onClick={onReview}>Review the game</button>
-            <button type="button" className="btn" onClick={onNewGame}>New game</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn primary" onClick={onNext}>Next hand</button>
-            {decisions.length > 0 && <button type="button" className="btn" onClick={onReview}>Review so far</button>}
-          </>
-        )}
-      </div>
-    </Sheet>
+    <HandSummary
+      title={title}
+      lines={[resultText(hand, names), ...(finished ? [`Final score ${game.scores[0]}–${game.scores[1]}.`] : [])]}
+      finished={finished}
+      decisions={decisions.length}
+      waiting={decisions.length - judged.length}
+      slips={judged
+        .filter((j) => j.grade !== 'best' && j.grade !== 'fine')
+        .map((j) => ({ key: j.key, grade: j.grade, cost: j.cost, text: `${actionLabel(j.state, j.chosen)}. Better: ${actionLabel(j.state, j.analysis.options[0].action)}.` }))}
+      {...actions}
+    />
   );
 }

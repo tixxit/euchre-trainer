@@ -2,9 +2,8 @@
 import { useState } from 'react';
 import { percent } from '../ai/explain';
 import { accuracy, SKILL_NAMES, type Skill } from '../ai/grade';
-import { personaById } from '../ai/personas';
-import { clearHistory, loadGames, loadSummaries, type DecisionLog, type GameSummary } from '../app/storage';
-import { LineChart } from './LineChart';
+import { euchreStore, type DecisionLog, type GameSummary } from '../app/storage';
+import { AccuracyChart, ClearRecord, EmptyRecord, GameList, SkillTable } from './RecordParts';
 
 /** What to work on, by skill. */
 const TIPS: Record<Skill, string> = {
@@ -20,18 +19,9 @@ const sum = (games: GameSummary[], pick: (g: GameSummary) => number): number => 
 
 /** The record page. */
 export function Stats() {
-  const [games, setGames] = useState(loadSummaries);
-  const [kept, setKept] = useState(() => new Set(loadGames().map((g) => g.id)));
-  const [confirming, setConfirming] = useState(false);
-  if (games.length === 0) {
-    return (
-      <main className="page">
-        <h1>Your record</h1>
-        <p>Finish a game and it will show up here, with your accuracy and the habits that cost you points.</p>
-        <a className="btn primary" href="#/home">Deal a game</a>
-      </main>
-    );
-  }
+  const [games, setGames] = useState(() => euchreStore.loadSummaries());
+  const [kept, setKept] = useState(() => new Set(euchreStore.loadGames().map((g) => g.id)));
+  if (games.length === 0) return <EmptyRecord />;
   const decisions = games.flatMap((g) => g.decisions);
   const hands = sum(games, (g) => g.hands);
   const calls = sum(games, (g) => g.calls);
@@ -43,7 +33,6 @@ export function Stats() {
     .filter((s) => s.n > 0)
     .sort((a, b) => b.cost - a.cost);
   const wins = games.filter((g) => g.won).length;
-  const inOrder = [...games].reverse();
   return (
     <main className="page stats">
       <h1>Your record</h1>
@@ -53,31 +42,8 @@ export function Stats() {
         <div className="tile"><b>{(total(decisions) / hands).toFixed(2)}</b><span>points given up a hand</span></div>
       </div>
 
-      {inOrder.length >= 3 && (
-        <section>
-          <h2>Accuracy by game</h2>
-          <LineChart
-            points={inOrder.map((g, i) => ({ x: i, y: g.accuracy, label: `Game ${i + 1}: ${Math.round(g.accuracy)}%, ${g.won ? 'won' : 'lost'} ${g.scores[0]}–${g.scores[1]}` }))}
-            min={50}
-            max={100}
-            baseline={50}
-            ticks={[{ value: 50, label: '50%' }, { value: 75, label: '75%' }, { value: 100, label: '100%' }]}
-            from="First"
-            to="Latest"
-            description="Your accuracy in each game, oldest first. The game list below has the numbers."
-          />
-        </section>
-      )}
-
-      <h2>Where your points go</h2>
-      <table className="data">
-        <thead><tr><th scope="col">Skill</th><th scope="col">Choices</th><th scope="col">Accuracy</th><th scope="col">Given up</th></tr></thead>
-        <tbody>
-          {skills.map((s) => (
-            <tr key={s.skill}><th scope="row">{SKILL_NAMES[s.skill]}</th><td>{s.n}</td><td>{Math.round(s.accuracy)}%</td><td>{s.cost.toFixed(1)}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <AccuracyChart games={games} />
+      <SkillTable title="Where your points go" skills={skills.map((s) => ({ ...s, name: SKILL_NAMES[s.skill] }))} format={(cost) => cost.toFixed(1)} />
       {skills[0].cost > 0.5 && <p><b>Work on:</b> {SKILL_NAMES[skills[0].skill].toLowerCase()}. {TIPS[skills[0].skill]}</p>}
 
       <h2>Your calls</h2>
@@ -92,30 +58,8 @@ export function Stats() {
         </table>
       )}
 
-      <h2>Games</h2>
-      <ol className="hand-list">
-        {games.map((g) => {
-          const body = (
-            <>
-              <span className="moment-text">
-                {g.won ? 'Won' : 'Lost'} {g.scores[0]}–{g.scores[1]} with {personaById(g.players[2]).name}
-                <small>{new Date(g.finishedAt).toLocaleDateString()} · against {personaById(g.players[1]).name} and {personaById(g.players[3]).name}</small>
-              </span>
-              <span className="num">{Math.round(g.accuracy)}%</span>
-            </>
-          );
-          return <li key={g.id}>{kept.has(g.id) ? <a href={`#/review/${g.id}`}>{body}</a> : <span className="row">{body}</span>}</li>;
-        })}
-      </ol>
-      {confirming ? (
-        <p>
-          This deletes every game and statistic on this device.{' '}
-          <button type="button" className="btn danger" onClick={() => { clearHistory(); setGames([]); setKept(new Set()); }}>Delete it all</button>{' '}
-          <button type="button" className="btn" onClick={() => setConfirming(false)}>Keep it</button>
-        </p>
-      ) : (
-        <button type="button" className="link" onClick={() => setConfirming(true)}>Clear your record</button>
-      )}
+      <GameList games={games} kept={kept} reviewPage="review" />
+      <ClearRecord name="euchre" onClear={() => { euchreStore.clear(); setGames([]); setKept(new Set()); }} />
     </main>
   );
 }

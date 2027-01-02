@@ -1,18 +1,32 @@
-/** The start page: resume a game, or pick rules and company for a new one. */
+/** The start page: choose a game, then resume it or pick rules and company for a new one. */
 import { PERSONAS, personaById } from '../ai/personas';
-import type { Coaching, GameRecord, Settings } from '../app/storage';
+import type { Coaching, GameKind, Settings } from '../app/storage';
+import type { Scores } from '../engine/game';
+import { trumpPersonaById } from '../trump/personas';
 import { RulesPicker } from './RulesPicker';
 import { ScoreBar } from './Score';
+import { TrumpRulesPicker } from './trump/RulesPicker';
+
+/** Where an unfinished game stands. */
+export interface OpenGame {
+  scores: Scores;
+  target: number;
+}
 
 /** Props of {@link Home}. */
 interface HomeProps {
   settings: Settings;
-  /** The unfinished game, if any. */
-  game: GameRecord | null;
+  /** The unfinished game of the chosen kind, if any. */
+  open: OpenGame | null;
   onStart: (settings: Settings) => void;
   onChange: (settings: Settings) => void;
   onResume: () => void;
 }
+
+const GAMES: { id: GameKind; name: string; about: string }[] = [
+  { id: 'euchre', name: 'Euchre', about: '24 cards, five tricks' },
+  { id: 'trump', name: 'Trump', about: '52 cards, seven to win' },
+];
 
 const COACHING: { id: Coaching; name: string; about: string }[] = [
   { id: 'ask', name: 'When I ask', about: 'Press Analyze on any decision. Everything is reviewed after each hand.' },
@@ -33,7 +47,7 @@ const SEATS = [
 ] as const;
 
 /** Game setup. */
-export function Home({ settings, game, onStart, onChange, onResume }: HomeProps) {
+export function Home({ settings, open, onStart, onChange, onResume }: HomeProps) {
   const set = (change: Partial<Settings>): void => onChange({ ...settings, ...change });
   const shuffleTable = (): void => {
     const pool = PERSONAS.map((p) => p.id).sort(() => Math.random() - 0.5);
@@ -41,22 +55,30 @@ export function Home({ settings, game, onStart, onChange, onResume }: HomeProps)
   };
   return (
     <main className="page home">
-      {game && (
+      <div className="game-switch" role="group" aria-label="Game">
+        {GAMES.map((g) => (
+          <button key={g.id} type="button" aria-pressed={settings.game === g.id} onClick={() => set({ game: g.id })}>
+            <b>{g.name}</b>
+            <small>{g.about}</small>
+          </button>
+        ))}
+      </div>
+      {open && (
         <section className="resume">
           <div>
             <h2>Game in progress</h2>
-            <ScoreBar us={game.scores[0]} them={game.scores[1]} target={game.rules.target} />
+            <ScoreBar us={open.scores[0]} them={open.scores[1]} target={open.target} />
           </div>
           <button type="button" className="btn primary" onClick={onResume}>Resume</button>
         </section>
       )}
-      <h1>{game ? 'Or start over' : 'Deal a new game'}</h1>
+      <h1>{open ? 'Or start over' : 'Deal a new game'}</h1>
 
       <section>
         <h2>Who’s at the table</h2>
         <div className="seat-pickers">
           {SEATS.map((s) => {
-            const p = personaById(settings[s.key]);
+            const p = settings.game === 'trump' ? trumpPersonaById(settings[s.key]) : personaById(settings[s.key]);
             return (
               <label key={s.key} className="seat-picker">
                 <span>{s.name}</span>
@@ -91,12 +113,16 @@ export function Home({ settings, game, onStart, onChange, onResume }: HomeProps)
 
       <section>
         <h2>House rules</h2>
-        <RulesPicker rules={settings.rules} onChange={(rules) => set({ rules })} />
+        {settings.game === 'trump' ? (
+          <TrumpRulesPicker rules={settings.trumpRules} onChange={(trumpRules) => set({ trumpRules })} />
+        ) : (
+          <RulesPicker rules={settings.rules} onChange={(rules) => set({ rules })} />
+        )}
       </section>
 
       <div className="start-bar">
-        <button type="button" className={`btn big ${game ? '' : 'primary'}`} onClick={() => onStart(settings)}>
-          {game ? 'Start a new game' : 'Deal'}
+        <button type="button" className={`btn big ${open ? '' : 'primary'}`} onClick={() => onStart(settings)}>
+          {open ? 'Start a new game' : 'Deal'}
         </button>
       </div>
     </main>

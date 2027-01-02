@@ -5,7 +5,7 @@ import { PERSONAS } from '../src/ai/personas';
 import { SOLID, chooseAction } from '../src/ai/policy';
 import { currentHand, decisionsIn, judge, newGame, summarize, currentKey, withAction, withActionAt, withAnalysis, withNextHand } from '../src/app/game';
 import { bidState } from '../src/app/handlab';
-import { DEFAULT_SETTINGS, loadGames, loadSettings, loadSummaries, saveGame, saveSettings, saveSummary, type GameRecord } from '../src/app/storage';
+import { DEFAULT_SETTINGS, euchreStore, loadSettings, saveSettings, type GameRecord } from '../src/app/storage';
 import { parseCard, parseSet } from '../src/engine/cards';
 import { seededRng } from '../src/engine/rng';
 import { DEFAULT_RULES } from '../src/engine/rules';
@@ -89,14 +89,14 @@ describe('storage', () => {
 
   it('survives damaged data', () => {
     localStorage.setItem('euchre-trainer.games', '{not json');
-    expect(loadGames()).toEqual([]);
+    expect(euchreStore.loadGames()).toEqual([]);
   });
 
   it('keeps the 20 newest games in full and replaces duplicates', () => {
     const base = newGame(DEFAULT_SETTINGS);
-    for (let i = 0; i < 25; i++) saveGame({ ...base, id: `g${i}`, startedAt: i });
-    saveGame({ ...base, id: 'g24', startedAt: 24, winner: 1 });
-    const games = loadGames();
+    for (let i = 0; i < 25; i++) euchreStore.saveGame({ ...base, id: `g${i}`, startedAt: i });
+    euchreStore.saveGame({ ...base, id: 'g24', startedAt: 24, winner: 1 });
+    const games = euchreStore.loadGames();
     expect(games.map((g) => g.id)).toEqual(Array.from({ length: 20 }, (_, i) => `g${24 - i}`));
     expect(games[0].winner).toBe(1);
   });
@@ -105,15 +105,15 @@ describe('storage', () => {
     const base = newGame(DEFAULT_SETTINGS);
     const size = JSON.stringify({ ...base, id: 'g0' }).length;
     vi.stubGlobal('localStorage', fakeStorage(size * 3.5));
-    for (let i = 0; i < 6; i++) saveGame({ ...base, id: `g${i}`, startedAt: i });
-    expect(loadGames().map((g) => g.id)).toEqual(['g5', 'g4', 'g3']);
+    for (let i = 0; i < 6; i++) euchreStore.saveGame({ ...base, id: `g${i}`, startedAt: i });
+    expect(euchreStore.loadGames().map((g) => g.id)).toEqual(['g5', 'g4', 'g3']);
   });
 
   it('replaces a summary rather than counting a game twice', () => {
     const s = summarize(playGame(5));
-    saveSummary(s);
-    saveSummary(s);
-    expect(loadSummaries()).toHaveLength(1);
+    euchreStore.saveSummary(s);
+    euchreStore.saveSummary(s);
+    expect(euchreStore.loadSummaries()).toHaveLength(1);
   });
 });
 

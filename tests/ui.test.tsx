@@ -76,7 +76,7 @@ describe('choosing house rules', () => {
 describe('setting up a game', () => {
   it('asks about coaching before house rules', () => {
     const ignore = (): void => undefined;
-    const html = renderToStaticMarkup(<Home settings={DEFAULT_SETTINGS} game={null} onStart={ignore} onChange={ignore} onResume={ignore} />);
+    const html = renderToStaticMarkup(<Home settings={DEFAULT_SETTINGS} open={null} onStart={ignore} onChange={ignore} onResume={ignore} />);
     expect([...html.matchAll(/<h2>([^<]+)</g)].map((m) => m[1])).toEqual(['Who’s at the table', 'Coaching', 'House rules']);
   });
 });

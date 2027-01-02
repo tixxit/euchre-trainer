@@ -4,12 +4,23 @@ import type { Style } from '../ai/policy';
 import type { Scores } from '../engine/game';
 import type { HandState } from '../engine/hand';
 import type { Rules } from '../engine/rules';
+import type { TrumpAnalysis } from '../trump/analyze';
+import type { TrumpState } from '../trump/hand';
 
 /** Request to analyse the decision facing the seat to act. */
 export interface AnalyzeRequest {
   kind: 'analyze';
   /** State as that seat sees it; hidden cards should already be blanked. */
   state: HandState;
+  scores: Scores;
+  layouts: number;
+}
+
+/** Request to analyse a decision in Trump facing the seat to act. */
+export interface AnalyzeTrumpRequest {
+  kind: 'analyze-trump';
+  /** State as that seat sees it; hidden cards should already be blanked. */
+  state: TrumpState;
   scores: Scores;
   layouts: number;
 }
@@ -49,12 +60,15 @@ export interface MatchResult {
   b: SideStats;
 }
 
+/** What a worker can be asked to do. */
+export type Job = AnalyzeRequest | AnalyzeTrumpRequest | MatchRequest;
+
 /** Any request, with an id that the reply repeats. */
-export type Request = { id: number } & (AnalyzeRequest | MatchRequest);
+export type Request = { id: number } & Job;
 
 /** Reply to a request, carrying either its result or an error message. */
 export interface Reply {
   id: number;
-  result?: Analysis | MatchResult;
+  result?: Analysis | TrumpAnalysis | MatchResult;
   error?: string;
 }

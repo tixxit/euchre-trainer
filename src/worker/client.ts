@@ -3,7 +3,10 @@ import type { Analysis } from '../ai/analyze';
 import { redact } from '../ai/sampler';
 import type { Scores } from '../engine/game';
 import type { HandState } from '../engine/hand';
-import type { AnalyzeRequest, MatchRequest, MatchResult, Reply } from './protocol';
+import type { TrumpAnalysis } from '../trump/analyze';
+import type { TrumpState } from '../trump/hand';
+import { redact as redactTrump } from '../trump/sampler';
+import type { Job, MatchRequest, MatchResult, Reply } from './protocol';
 
 /** Layouts sampled for every hint and review: enough to put the error near 0.02 points. */
 export const LAYOUTS = 3000;
@@ -19,7 +22,7 @@ class WorkerClient {
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
 
-  request<T>(message: AnalyzeRequest | MatchRequest): Promise<T> {
+  request<T>(message: Job): Promise<T> {
     const worker = (this.worker ??= this.start());
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
@@ -51,6 +54,14 @@ const lab = new WorkerClient();
 /** Analyses the decision facing the seat to act, from that seat's own view. */
 export function requestAnalysis(state: HandState, scores: Scores, layouts = LAYOUTS): Promise<Analysis> {
   return analysis.request<Analysis>({ kind: 'analyze', state: redact(state, state.turn), scores, layouts });
+}
+
+/** Layouts for every hint and review in Trump: the error in a cost is then about a quarter of a percent of a hand. */
+export const TRUMP_LAYOUTS = 3000;
+
+/** Analyses the decision in Trump facing the seat to act, from that seat's own view. */
+export function requestTrumpAnalysis(state: TrumpState, scores: Scores, layouts = TRUMP_LAYOUTS): Promise<TrumpAnalysis> {
+  return analysis.request<TrumpAnalysis>({ kind: 'analyze-trump', state: redactTrump(state, state.turn), scores, layouts });
 }
 
 /** Runs a style match-up without holding up hints. */
