@@ -209,14 +209,18 @@ ul.plain { list-style: none; padding: 0; margin: 0.4rem 0; }
 .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1.8rem; padding: 14px 16px; border-radius: 12px; background: var(--cloth); color: var(--on-cloth); }
 .resume h2 { margin: 0 0 6px; }
 .seat-pickers { display: grid; gap: 14px; margin-top: 0.8rem; }
-.seat-picker { display: grid; gap: 4px; font-weight: 600; }
+.seat-picker { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; font-weight: 600; }
 .seat-picker small { font-weight: 400; }
 /* Starting stays within reach at any scroll position, above the tabs on phones. */
 .start-bar { position: sticky; z-index: 1; bottom: calc(56px + env(safe-area-inset-bottom)); margin: 1.8rem -16px 0; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper); }
 .page.home { padding-bottom: 0; }
 html:has(.start-bar) { scroll-padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
 @media (min-width: 760px) { .start-bar { bottom: 0; } }
-@media (min-width: 640px) { .seat-pickers { grid-template-columns: repeat(3, 1fr); } }
+/* Side by side only where the longest name fits. */
+@media (min-width: 768px) {
+  .seat-pickers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .seat-picker select { padding: 0 0.3rem; font-size: 0.94rem; font-weight: 500; }
+}
 
 /* Scores on fives */
 .scorebar { display: flex; align-items: center; justify-content: center; gap: 18px; }
